@@ -22,27 +22,27 @@
                                   ; EBC (clock) pin.
 
 write_word:
- pull block                 side 0b00     
+ pull block                side 0b00     
 write_bit:
- out y, 1                   side 0b00     
- jmp !y write_zero          side 0b00     
+ out y, 1                  side 0b00     
+ jmp !y write_zero         side 0b00     
 write_one:
- nop                        side 0b11 [3] 
- jmp pin next_bit           side 0b11
- irq wait error_irq         side 0b11     
+ nop                       side 0b11 [3] 
+ jmp pin next_bit          side 0b11
+ irq wait error_irq        side 0b11     
 public entry_point:
 .wrap_target
- pull block                 side 0b11
- wait 0 irq, edbus_busy_irq side 0b11
- jmp next_bit               side 0b01 [7]
+ pull block                side 0b11
+ wait 0 irq edbus_busy_irq side 0b11
+ jmp next_bit              side 0b01 [7]
 write_zero:
- nop                        side 0b10 [4]
+ nop                       side 0b10 [4]
 next_bit:
- jmp !osre write_bit        side 0b00
+ jmp !osre write_bit       side 0b00
 next_word:
- jmp x-- write_word         side 0b00 [1]
+ jmp x-- write_word        side 0b00 [1]
 finsh:
- irq wait done_irq          side 0b11 [7]
+ irq wait done_irq         side 0b11 [7]
 .wrap
 
 % c-sdk {
@@ -142,15 +142,28 @@ static inline void edbus_tx_program_init(PIO pio, uint sm, uint offset,
 
 .program edbus_rx                 ; The edbus_rx program begins here.
 
+read_word:
+ set y, 31
+read_bit:
+ wait 1 pin 1             [2]
+ in pins, 1               [1]
+next_bit:
+ jmp y-- read_bit
+next_word:
+ jmp x-- read_word 
+public entry_point:
+ set x, 7                 [11]
+reset:
+ irq clear edbus_busy_irq 
 wait_start:
+ wait 0 pin 1
+ irq set edbus_busy_irq
+ jmp pin, read_word
+wait_end:
 .wrap_target
-  wait 0 pin 1 ; wait on EBC to go low
-  jmp pin detected_tx ; if EBD is high, detected TX start
+  wait 1 pin 1            [5]
+  jmp pin, reset
 .wrap
-detected_tx:
-  irq nowait edbus_busy_irq
-  wait 1 pin 1 ; wait ebc to go high
-  in pins, 1 ; read value of ebd
 
 % c-sdk {
 
@@ -169,8 +182,8 @@ static inline void edbus_rx_program_init(PIO pio, uint sm, uint offset,
 
     // Assign the EBD pin to the 'in pins' instruction.
     sm_config_set_in_pins(&c, pin_ebd); 
-    // Make the 'jmp pin' instruction read the state of the EBC pin.
-    sm_config_set_jmp_pin(&c, pin_ebc); 
+    // Make the 'jmp pin' instruction read the state of the EBD pin.
+    sm_config_set_jmp_pin(&c, pin_ebd); 
 
     // Join the 4 word deep RX and TX FIFO buffers into one large 8-deep 
     // RX FIFO buffer, as this program only uses RX.

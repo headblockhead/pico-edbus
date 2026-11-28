@@ -40,7 +40,7 @@ write_zero:
 next_bit:
  jmp !osre write_bit        side 0b00
 next_word:
- jmp x-- write_word         side 0b00
+ jmp x-- write_word         side 0b00 [1]
 finsh:
  irq wait done_irq          side 0b11 [7]
 .wrap

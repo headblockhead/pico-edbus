@@ -1,48 +1,48 @@
-.pio_version 0                    ; These programs use only features from 
-                                  ; version 0, so are compatible with any
-                                  ; rp2040 or greater PIO hardware.
+.pio_version 0                     ; These programs use only features from
+                                   ; version 0, so are compatible with any
+                                   ; rp2040 or greater PIO hardware.
 
 .define public edbus_pio_clock (125 * 1000 * 1000) ; Run the edbus PIO state
                                                    ; machines at 125MHz.
 
-.define public edbus_busy_irq 7   ; Use IRQ 7 to represent when the bus is
-                                  ; busy.
+.define public busy_irq 7          ; Use IRQ 7 to represent when the bus is
+                                   ; busy.
 
-.program edbus_tx                 ; The edbus_tx program begins here.
+.program edbus_tx                  ; The edbus_tx program begins here.
 
-.define public error_irq 0        ; Use IRQ 0 to represent an error to the CPU.
+.define public error_irq 0         ; Use IRQ 0 to represent an error to the CPU.
 
-.define public done_irq 1         ; Use IRQ 1 to represent when a transmission
-                                  ; completed successfully to the CPU.
+.define public done_irq 1          ; Use IRQ 1 to represent when a transmission
+                                   ; completed successfully to the CPU.
 
-.side_set 2 pindirs               ; This program will manipulate the state of 
-                                  ; 2 pins simultaneously with each instruction 
-                                  ; call. This is used here to control the  
-                                  ; state of both the EBD (data) pin and the
-                                  ; EBC (clock) pin.
+.side_set 2 pindirs                ; This program will manipulate the state of
+                                   ; 2 pins simultaneously with each instruction
+                                   ; call. This is used here to control the
+                                   ; state of both the EBD (data) pin and the
+                                   ; EBC (clock) pin.
 
 write_word:
- pull block                side 0b00     
+ pull block          side 0b00     ;
 write_bit:
- out y, 1                  side 0b00     
- jmp !y write_zero         side 0b00     
+ out y, 1            side 0b00     ;
+ jmp !y write_zero   side 0b00     ;
 write_one:
- nop                       side 0b11 [3] 
- jmp pin next_bit          side 0b11
- irq wait error_irq        side 0b11     
+ nop                 side 0b11 [3] ;
+ jmp pin next_bit    side 0b11     ;
+ irq wait error_irq  side 0b11     ;
 public entry_point:
 .wrap_target
- pull block                side 0b11
- wait 0 irq edbus_busy_irq side 0b11
- jmp next_bit              side 0b01 [7]
+ pull block          side 0b11     ;
+ wait 0 irq busy_irq side 0b11     ;
+ jmp next_bit        side 0b01 [7] ;
 write_zero:
- nop                       side 0b10 [4]
+ nop                 side 0b10 [4] ;
 next_bit:
- jmp !osre write_bit       side 0b00
+ jmp !osre write_bit side 0b00     ;
 next_word:
- jmp x-- write_word        side 0b00 [1]
+ jmp x-- write_word  side 0b00 [1] ;
 finsh:
- irq wait done_irq         side 0b11 [7]
+ irq wait done_irq   side 0b11 [7] ;
 .wrap
 
 % c-sdk {
@@ -52,7 +52,7 @@ finsh:
 
 // edbus_tx_program_init initialises the edbus_tx program.
 // pin_ebd and pin_ebc must be sequential: pin_ebc must be 1 after pin_ebd.
-static inline void edbus_tx_program_init(PIO pio, uint sm, uint offset, 
+static inline void edbus_tx_program_init(PIO pio, uint sm, uint offset,
                                          uint pin_ebd, uint pin_ebc) {
     // EBC must be 1 after EBD, as it is referenced by its relative position
     // from EBC in both assembly programs.
@@ -62,16 +62,16 @@ static inline void edbus_tx_program_init(PIO pio, uint sm, uint offset,
     pio_sm_config c = edbus_tx_program_get_default_config(offset);
 
     // Make the 'jmp pin' instruction read the state of the EBD pin.
-    sm_config_set_jmp_pin(&c, pin_ebd); 
-    // Assign the EBD pin as the 1st pin controlled by the side-set. This 
+    sm_config_set_jmp_pin(&c, pin_ebd);
+    // Assign the EBD pin as the 1st pin controlled by the side-set. This
     // allows the EBC pin to be controlled as the 2nd side-set pin.
     sm_config_set_sideset_pins(&c, pin_ebd);
 
-    // Join the 4 word deep RX and TX FIFO buffers into one large 8-deep 
+    // Join the 4 word deep RX and TX FIFO buffers into one large 8-deep
     // TX FIFO buffer, as this program only uses TX.
-    sm_config_set_fifo_join(&c, PIO_FIFO_JOIN_TX); 
+    sm_config_set_fifo_join(&c, PIO_FIFO_JOIN_TX);
 
-    // Divide the current system clock speed by the edbus_pio_clock value 
+    // Divide the current system clock speed by the edbus_pio_clock value
     // to calculate a clock divider value.
     float div = (float)clock_get_hz(clk_sys) / edbus_pio_clock;
     // Then apply the calculated value to the state machine's clock divider.
@@ -86,18 +86,18 @@ static inline void edbus_tx_program_init(PIO pio, uint sm, uint offset,
     sm_config_set_out_shift(&c, false, false, 32);
 
     // Hardware pullup resistors between EBD/EBC and 3.3V must be used.
-    // These fix both pins at logic level high by default, unless they are 
+    // These fix both pins at logic level high by default, unless they are
     // driven low. The builtin GPIO pullups are not used as they have too high
     // of a resistance for driving the pins at high frequency.
 
     // Create a utility bitmask to control both EBD and EBC at the same time.
     uint32_t pin_mask = (1u << pin_ebd) | (1u << pin_ebc);
 
-    // Pre-set EBD and EBC to logic high, so that they don't glitch the bus 
+    // Pre-set EBD and EBC to logic high, so that they don't glitch the bus
     // when initialised.
-    pio_sm_set_pins_with_mask(pio, sm, pin_mask, pin_mask); 
+    pio_sm_set_pins_with_mask(pio, sm, pin_mask, pin_mask);
     // Set both EBD and EBC to direction 1 (currently the 'output' direction).
-    pio_sm_set_pindirs_with_mask(pio, sm, pin_mask, pin_mask); 
+    pio_sm_set_pindirs_with_mask(pio, sm, pin_mask, pin_mask);
 
     // Initialise EBD and EBC.
     pio_gpio_init(pio, pin_ebd);
@@ -107,7 +107,7 @@ static inline void edbus_tx_program_init(PIO pio, uint sm, uint offset,
     // After this, direction 0 represents an output, and direction 1 represents
     // an input. As EBD and EBC are currently set to direction 1,
     // applying this inversion makes both EBD and EBC become inputs.
-    gpio_set_oeover(pin_ebd, GPIO_OVERRIDE_INVERT); 
+    gpio_set_oeover(pin_ebd, GPIO_OVERRIDE_INVERT);
     gpio_set_oeover(pin_ebc, GPIO_OVERRIDE_INVERT);
 
     // Pre-set EBD and EBC to logic low.
@@ -115,17 +115,17 @@ static inline void edbus_tx_program_init(PIO pio, uint sm, uint offset,
     pio_sm_set_pins_with_mask(pio, sm, 0, pin_mask);
 
     // This setup allows operating the EBD and EBC pins as an 'open-drain' bus.
-    // When EBD/EBC is set to direction 1, 
+    // When EBD/EBC is set to direction 1,
     // the pin becomes an input,
     // so remains pulled up high by the pull-up resistors.
-    // When EBD/EBC is set to direction 0, 
+    // When EBD/EBC is set to direction 0,
     // the pin becomes an output,
     // and so the pin is driven low.
 
-    // The inversion of the direction controls is used to make the edbus_tx 
+    // The inversion of the direction controls is used to make the edbus_tx
     // program easier to read.
     // For example, because of this inversion,
-    // 'set pindirs, 0' drives EBD low, 
+    // 'set pindirs, 0' drives EBD low,
     // and 'set pindirs, 1' leaves EBD high.
 
     // Initialise the state machine at the entry_point label.
@@ -140,28 +140,28 @@ static inline void edbus_tx_program_init(PIO pio, uint sm, uint offset,
 }
 %}
 
-.program edbus_rx                 ; The edbus_rx program begins here.
+.program edbus_rx                  ; The edbus_rx program begins here.
 
 read_word:
- set y, 31
+ set y, 31                         ;
 read_bit:
- wait 1 pin 1             [2]
- in pins, 1               [1]
+ wait 1 pin 1             [2]      ;
+ in pins, 1               [1]      ;
 next_bit:
- jmp y-- read_bit
+ jmp y-- read_bit                  ;
 next_word:
- jmp x-- read_word 
+ jmp x-- read_word                 ;
 public entry_point:
- set x, 7                 [11]
+ set x, 7                 [11]     ;
 reset:
- irq clear edbus_busy_irq 
+ irq clear busy_irq                ;
 wait_start:
- wait 0 pin 1
- irq set edbus_busy_irq
- jmp pin, read_word
+ wait 0 pin 1                      ;
+ irq set busy_irq                  ;
+ jmp pin, read_word                ;
 wait_end:
 .wrap_target
-  wait 1 pin 1            [5]
+  wait 1 pin 1            [5]      ;
   jmp pin, reset
 .wrap
 
@@ -171,7 +171,7 @@ wait_end:
 
 // edbus_rx_program_init initialises the edbus_rx program.
 // pin_ebd and pin_ebc must be sequential: pin_ebc must be 1 after pin_ebd.
-static inline void edbus_rx_program_init(PIO pio, uint sm, uint offset, 
+static inline void edbus_rx_program_init(PIO pio, uint sm, uint offset,
                                          uint pin_ebd, uint pin_ebc) {
     // EBC must be 1 after EBD, as it is referenced by its relative position
     // from EBC in the edbus_rx assembly program.
@@ -181,15 +181,15 @@ static inline void edbus_rx_program_init(PIO pio, uint sm, uint offset,
     pio_sm_config c = edbus_rx_program_get_default_config(offset);
 
     // Assign the EBD pin to the 'in pins' instruction.
-    sm_config_set_in_pins(&c, pin_ebd); 
+    sm_config_set_in_pins(&c, pin_ebd);
     // Make the 'jmp pin' instruction read the state of the EBD pin.
-    sm_config_set_jmp_pin(&c, pin_ebd); 
+    sm_config_set_jmp_pin(&c, pin_ebd);
 
-    // Join the 4 word deep RX and TX FIFO buffers into one large 8-deep 
+    // Join the 4 word deep RX and TX FIFO buffers into one large 8-deep
     // RX FIFO buffer, as this program only uses RX.
     sm_config_set_fifo_join(&c, PIO_FIFO_JOIN_RX);
 
-    // Divide the current system clock speed by the edbus_pio_clock value 
+    // Divide the current system clock speed by the edbus_pio_clock value
     // to calculate a clock divider value.
     float div = (float)clock_get_hz(clk_sys) / edbus_pio_clock;
     // Then apply the calculated value to the state machine's clock divider.

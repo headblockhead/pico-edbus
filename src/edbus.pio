@@ -27,8 +27,8 @@ write_bit:
  out y, 1            side 0b00     ;
  jmp !y write_zero   side 0b00     ;
 write_one:
- nop                 side 0b11 [3] ;
- jmp pin next_bit    side 0b11     ;
+ nop                 side 0b11 [2] ;
+ jmp pin next_bit    side 0b11 [1] ;
  irq wait error_irq  side 0b11     ;
 public entry_point:
 .wrap_target
@@ -152,7 +152,7 @@ next_bit:
 next_word:
  jmp x-- read_word                 ;
 public entry_point:
- set x, 7                 [11]     ;
+ set x, 7                          ;
 reset:
  irq clear busy_irq                ;
 wait_start:
@@ -161,7 +161,7 @@ wait_start:
  jmp pin, read_word                ;
 wait_end:
 .wrap_target
-  wait 1 pin 1            [5]      ;
+  wait 1 pin 1            [6]      ;
   jmp pin, reset
 .wrap
 
@@ -204,7 +204,7 @@ static inline void edbus_rx_program_init(PIO pio, uint sm, uint offset,
     // Also, enable autopush, so data is automatically sent to the RX FIFO.
     sm_config_set_in_shift(&c, false, true, 32);
 
-    // Initialise the state machine at the start of the program.
+    // Initialise the state machine at the entry_point label.
     pio_sm_init(pio, sm, offset + edbus_rx_offset_entry_point, &c);
     // Enable the state machine.
     pio_sm_set_enabled(pio, sm, true);

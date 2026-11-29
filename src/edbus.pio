@@ -201,10 +201,11 @@ static inline void edbus_rx_program_init(PIO pio, uint sm, uint offset,
 
     // Shift the ISR in the left direction when executing an 'in' instruction,
     // so that bits are read with the most significant bit first.
-    sm_config_set_in_shift(&c, false, false, 32);
+    // Also, enable autopush, so data is automatically sent to the RX FIFO.
+    sm_config_set_in_shift(&c, false, true, 32);
 
     // Initialise the state machine at the start of the program.
-    pio_sm_init(pio, sm, offset, &c);
+    pio_sm_init(pio, sm, offset + edbus_rx_offset_entry_point, &c);
     // Enable the state machine.
     pio_sm_set_enabled(pio, sm, true);
 }

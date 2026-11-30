@@ -163,6 +163,7 @@ static void pio_irq_handler() {
 
     pio_sm_exec(PIO_INSTANCE(config.pio_num), config.tx_sm,
                 pio_encode_set(pio_x, 7) | pio_encode_sideset(2, 0b11));
+    busy_wait_at_least_cycles(2900);
     pio_interrupt_clear(PIO_INSTANCE(config.pio_num), edbus_tx_error_irq);
 
     config.event_handler(EDBUS_EVENT_TX_ARBITRATION_LOSS_RETRY);
@@ -172,6 +173,7 @@ static void pio_irq_handler() {
   if (pio_interrupt_get(PIO_INSTANCE(config.pio_num), edbus_tx_done_irq)) {
     pio_sm_exec(PIO_INSTANCE(config.pio_num), config.tx_sm,
                 pio_encode_set(pio_x, 7) | pio_encode_sideset(2, 0b11));
+    busy_wait_at_least_cycles(2900);
     pio_interrupt_clear(PIO_INSTANCE(config.pio_num), edbus_tx_done_irq);
 
     config.event_handler(EDBUS_EVENT_TX_DONE);

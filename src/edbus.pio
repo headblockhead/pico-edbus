@@ -131,6 +131,12 @@ static inline void edbus_tx_program_init(PIO pio, uint sm, uint offset,
     // 'set pindirs, 0' drives EBD low,
     // and 'set pindirs, 1' leaves EBD high.
 
+    // Use the maximum drive strength and fastest slew rate on the EDBUS pins.
+    gpio_set_drive_strength(pin_ebd, GPIO_DRIVE_STRENGTH_12MA);
+    gpio_set_drive_strength(pin_ebc, GPIO_DRIVE_STRENGTH_12MA);  
+    gpio_set_slew_rate(pin_ebd, GPIO_SLEW_RATE_FAST);
+    gpio_set_slew_rate(pin_ebc, GPIO_SLEW_RATE_FAST);
+
     // Initialise the state machine at the entry_point label.
     pio_sm_init(pio, sm, offset + edbus_tx_offset_entry_point, &c);
 

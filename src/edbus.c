@@ -54,6 +54,9 @@ edbus_config_t edbus_get_default_config(unsigned int pin_ebd,
                                         edbus_event_handler_t event_handler) {
   // Defaults:
   return (edbus_config_t){
+      // Run the TX/RX programs at the same clock speed as the system clock.
+      .pio_clkdiv = 1,
+
       // PIO 0, state machines 0 and 1.
       .pio_num = 0,
       .rx_sm = 0,
@@ -77,6 +80,11 @@ edbus_config_t edbus_get_default_config(unsigned int pin_ebd,
       .message_handler = message_handler,
       .event_handler = event_handler,
   };
+}
+
+void edbus_config_set_clkdiv(edbus_config_t *c, unsigned int pio_clkdiv) {
+  c->pio_clkdiv = pio_clkdiv;
+  check_config(c);
 }
 
 void edbus_config_set_pio(edbus_config_t *c, unsigned int pio_num,
@@ -123,7 +131,7 @@ static void init_pio_program_rx() {
   uint offset_rx =
       pio_add_program(PIO_INSTANCE(config.pio_num), &edbus_rx_program);
   edbus_rx_program_init(PIO_INSTANCE(config.pio_num), config.rx_sm, offset_rx,
-                        config.pin_ebd, config.pin_ebc);
+                        config.pin_ebd, config.pin_ebc, config.pio_clkdiv);
 }
 
 // init_pio_program_tx writes the TX program into the PIO instruction memory,
@@ -132,7 +140,7 @@ static void init_pio_program_tx() {
   uint offset_tx =
       pio_add_program(PIO_INSTANCE(config.pio_num), &edbus_tx_program);
   edbus_tx_program_init(PIO_INSTANCE(config.pio_num), config.tx_sm, offset_tx,
-                        config.pin_ebd, config.pin_ebc);
+                        config.pin_ebd, config.pin_ebc, config.pio_clkdiv);
 }
 
 // pio_get_interrupt_source converts an IRQ number in a PIO block into an

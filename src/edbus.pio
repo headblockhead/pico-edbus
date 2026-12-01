@@ -2,9 +2,6 @@
                                    ; version 0, so are compatible with any
                                    ; rp2040 or greater PIO hardware.
 
-.define public edbus_pio_clock (125 * 1000 * 1000) ; Run the edbus PIO state
-                                                   ; machines at 125MHz.
-
 .define public busy_irq 7          ; Use IRQ 7 to represent when the bus is
                                    ; busy.
 
@@ -53,7 +50,8 @@ finsh:
 // edbus_tx_program_init initialises the edbus_tx program.
 // pin_ebd and pin_ebc must be sequential: pin_ebc must be 1 after pin_ebd.
 static inline void edbus_tx_program_init(PIO pio, uint sm, uint offset,
-                                         uint pin_ebd, uint pin_ebc) {
+                                         uint pin_ebd, uint pin_ebc, 
+                                         uint pio_clkdiv) {
     // EBC must be 1 after EBD, as it is referenced by its relative position
     // from EBC in both assembly programs.
     assert(pin_ebc == pin_ebd + 1);
@@ -74,16 +72,14 @@ static inline void edbus_tx_program_init(PIO pio, uint sm, uint offset,
     // TX FIFO buffer, as this program only uses TX.
     sm_config_set_fifo_join(&c, PIO_FIFO_JOIN_TX);
 
-    // Divide the current system clock speed by the edbus_pio_clock value
-    // to calculate a clock divider value.
-    float div = (float)clock_get_hz(clk_sys) / edbus_pio_clock;
-    // Then apply the calculated value to the state machine's clock divider.
-    // This ensures the state machine running the edbus_tx program is always
-    // operating at approximately the speed specified as edbus_pio_clock, as
-    // long as the system clock speed remains constant after
-    // edbus_tx_program_init is called.
-    sm_config_set_clkdiv(&c, div);
-
+    // Run the program the current system clock speed, divided by pio_clkdiv.
+    // If the system clock speed is high, and pio_clkdiv is low, consider
+    // increasing the drive strength and slew rate of the EBD and EBC pins.
+    // pio_clkdiv is specified as an integer, as the effects of the jitter
+    // introduced by the fractional component of the PIO clock divider have
+    // not been tested with the TX or RX programs.
+    sm_config_set_clkdiv(&c, (float)pio_clkdiv);
+    
     // Shift the OSR in the left direction when executing an 'out' instruction,
     // so that bits are output with the most significant bit first.
     sm_config_set_out_shift(&c, false, false, 32);
@@ -131,12 +127,6 @@ static inline void edbus_tx_program_init(PIO pio, uint sm, uint offset,
     // 'set pindirs, 0' drives EBD low,
     // and 'set pindirs, 1' leaves EBD high.
 
-    // Use the maximum drive strength and fastest slew rate on the EDBUS pins.
-    gpio_set_drive_strength(pin_ebd, GPIO_DRIVE_STRENGTH_12MA);
-    gpio_set_drive_strength(pin_ebc, GPIO_DRIVE_STRENGTH_12MA);  
-    gpio_set_slew_rate(pin_ebd, GPIO_SLEW_RATE_FAST);
-    gpio_set_slew_rate(pin_ebc, GPIO_SLEW_RATE_FAST);
-
     // Initialise the state machine at the entry_point label.
     pio_sm_init(pio, sm, offset + edbus_tx_offset_entry_point, &c);
 
@@ -181,7 +171,8 @@ wait_end:
 // edbus_rx_program_init initialises the edbus_rx program.
 // pin_ebd and pin_ebc must be sequential: pin_ebc must be 1 after pin_ebd.
 static inline void edbus_rx_program_init(PIO pio, uint sm, uint offset,
-                                         uint pin_ebd, uint pin_ebc) {
+                                         uint pin_ebd, uint pin_ebc,
+                                         uint pio_clkdiv) {
     // EBC must be 1 after EBD, as it is referenced by its relative position
     // from EBC in the edbus_rx assembly program.
     assert(pin_ebc == pin_ebd + 1);
@@ -198,15 +189,11 @@ static inline void edbus_rx_program_init(PIO pio, uint sm, uint offset,
     // RX FIFO buffer, as this program only uses RX.
     sm_config_set_fifo_join(&c, PIO_FIFO_JOIN_RX);
 
-    // Divide the current system clock speed by the edbus_pio_clock value
-    // to calculate a clock divider value.
-    float div = (float)clock_get_hz(clk_sys) / edbus_pio_clock;
-    // Then apply the calculated value to the state machine's clock divider.
-    // This ensures the state machine running the edbus_rx program is always
-    // operating at approximately the speed specified as edbus_pio_clock, as
-    // long as the system clock speed remains constant after
-    // edbus_rx_program_init is called.
-    sm_config_set_clkdiv(&c, div);
+    // Run the program the current system clock speed, divided by pio_clkdiv.
+    // pio_clkdiv is specified as an integer, as the effects of the jitter
+    // introduced by the fractional component of the PIO clock divider have
+    // not been tested with the TX or RX programs.
+    sm_config_set_clkdiv(&c, (float)pio_clkdiv);
 
     // Shift the ISR in the left direction when executing an 'in' instruction,
     // so that bits are read with the most significant bit first.

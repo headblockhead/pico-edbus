@@ -43,17 +43,19 @@ typedef void (*edbus_event_handler_t)(edbus_event_t event);
 
 // edbus_config_t is a type of struct containing edbus's internal configuration.
 typedef struct edbus_config {
-  unsigned pio_num;
-  unsigned rx_sm;
-  unsigned tx_sm;
-  unsigned pio_irq_num;
+  unsigned int pio_clkdiv;
 
-  unsigned dma_chan_rx;
-  unsigned dma_chan_tx;
-  unsigned dma_irq_num;
+  unsigned int pio_num;
+  unsigned int rx_sm;
+  unsigned int tx_sm;
+  unsigned int pio_irq_num;
 
-  unsigned pin_ebd;
-  unsigned pin_ebc;
+  unsigned int dma_chan_rx;
+  unsigned int dma_chan_tx;
+  unsigned int dma_irq_num;
+
+  unsigned int pin_ebd;
+  unsigned int pin_ebc;
 
   edbus_message_handler_t message_handler;
   edbus_event_handler_t event_handler;
@@ -68,6 +70,9 @@ edbus_config_t edbus_get_default_config(unsigned int pin_ebd,
                                         unsigned int pin_ebc,
                                         edbus_message_handler_t message_handler,
                                         edbus_event_handler_t event_handler);
+
+// edbus_config_set_clkdiv sets the PIO clock divider value.
+void edbus_config_set_clkdiv(edbus_config_t *c, unsigned int pio_clkdiv);
 
 // edbus_config_set_pio sets the PIO and state machines to be used for edbus.
 void edbus_config_set_pio(edbus_config_t *c, unsigned int pio_num,

@@ -29,8 +29,8 @@
               python313
             ];
             cmakeFlags = [
-              "-DCMAKE_C_COMPILER=${pkgs.gcc-arm-embedded}/bin/arm-none-eabi-gcc"
-              "-DCMAKE_CXX_COMPILER=${pkgs.gcc-arm-embedded}/bin/arm-none-eabi-g++"
+              "-DCMAKE_C_COMPILER=${pkgs.lib.getExe' pkgs.gcc-arm-embedded "arm-none-eabi-gcc"}"
+              "-DCMAKE_CXX_COMPILER=${pkgs.lib.getExe' pkgs.gcc-arm-embedded "arm-none-eabi-g++"}"
             ];
             env.PICO_SDK_PATH = "${pkgs.pico-sdk}/lib/pico-sdk";
           };
